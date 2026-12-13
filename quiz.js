@@ -14,11 +14,14 @@ const resultMessage = document.getElementById("result-message");
 const restartButton = document.getElementById("restart-btn");
 const progressBar = document.getElementById("progress");
 
+// --- NEW: Category & Difficulty DOM Elements ---
+const categorySelect = document.getElementById("category-select");
+const difficultySelect = document.getElementById("difficulty-select");
+
 // --- LOCAL STORAGE: New DOM Elements ---
 const highScoreSpan = document.getElementById("high-score");
 const totalAttemptsSpan = document.getElementById("total-attempts");
 
-// 1. Initialize as empty; it will be populated by the API
 let quizQuestions = []; 
 
 // QUIZ STATE VARS
@@ -26,46 +29,53 @@ let currentQuestionIndex = 0;
 let score = 0;
 let answersDisabled = false;
 
-// localStorage only stores strings, so we parse them to integers. Default to 0 if null.
 let highScore = parseInt(localStorage.getItem("quizHighScore")) || 0;
 let totalAttempts = parseInt(localStorage.getItem("quizTotalAttempts")) || 0;
 
-// Update the DOM with saved values immediately on load
 if (highScoreSpan) highScoreSpan.textContent = highScore;
 if (totalAttemptsSpan) totalAttemptsSpan.textContent = totalAttempts;
 
-// Event listeners
 startButton.addEventListener("click", startQuiz);
 restartButton.addEventListener("click", restartQuiz);
 
-// 2. Helper function to decode HTML entities (e.g., &quot; -> ")
 function decodeHTMLEntities(text) {
   const textArea = document.createElement("textarea");
   textArea.innerHTML = text;
   return textArea.value;
 }
 
-// 3. Fetch questions from OpenTDB API
-async function fetchQuizQuestions(amount = 10) {
+// --- UPDATED: Now accepts category and difficulty parameters ---
+async function fetchQuizQuestions(amount = 10, category = "", difficulty = "") {
   try {
-    // Fetching 'multiple' choice questions
-    const response = await fetch(`https://opentdb.com/api.php?amount=${amount}&type=multiple`);
+    // Build the base URL
+    let url = `https://opentdb.com/api.php?amount=${amount}&type=multiple`;
+    
+    // Append category if selected
+    if (category) url += `&category=${category}`;
+    // Append difficulty if selected
+    if (difficulty) url += `&difficulty=${difficulty}`;
+
+    const response = await fetch(url);
     const data = await response.json();
 
+    // OpenTDB returns response_code 1 if no questions exist for that combo
+    if (data.response_code === 1) {
+      console.warn("Not enough questions for this category/difficulty.");
+      return "NOT_ENOUGH_QUESTIONS";
+    }
+
     if (data.response_code !== 0) {
-      console.error("API Error: No questions found.");
+      console.error("API Error:", data.response_code);
       return [];
     }
 
-    // Map API data to match YOUR existing code structure
     return data.results.map(q => {
-      // Combine incorrect and correct answers into your { text, correct } format
       const answers = [
         ...q.incorrect_answers.map(ans => ({ text: decodeHTMLEntities(ans), correct: false })),
         { text: decodeHTMLEntities(q.correct_answer), correct: true }
       ];
 
-      // Shuffle the answers so the correct one isn't always last
+      // Shuffle answers
       for (let i = answers.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [answers[i], answers[j]] = [answers[j], answers[i]];
@@ -82,14 +92,24 @@ async function fetchQuizQuestions(amount = 10) {
   }
 }
 
-// 4. Updated startQuiz to be async and handle loading state
 async function startQuiz() {
-  // Show loading state
   startButton.textContent = "Loading Questions...";
   startButton.disabled = true;
 
-  // Fetch 10 questions from the API
-  const fetchedQuestions = await fetchQuizQuestions(10);
+  // --- NEW: Read the user's choices ---
+  const selectedCategory = categorySelect.value;
+  const selectedDifficulty = difficultySelect.value;
+
+  // Fetch 10 questions with the chosen filters
+  const fetchedQuestions = await fetchQuizQuestions(10, selectedCategory, selectedDifficulty);
+
+  // --- NEW: Handle the case where the API doesn't have enough questions ---
+  if (fetchedQuestions === "NOT_ENOUGH_QUESTIONS") {
+    alert("Sorry, there aren't enough questions in the database for that specific category and difficulty combination. Please try a different mix or select 'Any'!");
+    startButton.textContent = "Start Quiz";
+    startButton.disabled = false;
+    return;
+  }
 
   if (fetchedQuestions.length === 0) {
     alert("Failed to load questions. Please check your internet connection and try again.");
@@ -98,15 +118,12 @@ async function startQuiz() {
     return;
   }
 
-  // Assign fetched questions to our global variable
   quizQuestions = fetchedQuestions;
 
-  // Reset vars
   currentQuestionIndex = 0;
   score = 0;
   scoreSpan.textContent = 0;
 
-  // NOW we can update the total questions UI, since we know the length
   totalQuestionsSpan.textContent = quizQuestions.length;
   maxScoreSpan.textContent = quizQuestions.length;
 
@@ -115,15 +132,12 @@ async function startQuiz() {
 
   showQuestion();
 
-  // Reset button for future restarts
   startButton.textContent = "Start Quiz";
   startButton.disabled = false;
 }
 
 function showQuestion() {
-  // reset state
   answersDisabled = false;
-
   const currentQuestion = quizQuestions[currentQuestionIndex];
 
   currentQuestionSpan.textContent = currentQuestionIndex + 1;
@@ -132,26 +146,20 @@ function showQuestion() {
   progressBar.style.width = progressPercent + "%";
 
   questionText.textContent = currentQuestion.question;
-
   answersContainer.innerHTML = "";
 
   currentQuestion.answers.forEach((answer) => {
     const button = document.createElement("button");
     button.textContent = answer.text;
     button.classList.add("answer-btn");
-    
     button.dataset.correct = answer.correct;
-
     button.addEventListener("click", selectAnswer);
-
     answersContainer.appendChild(button);
   });
 }
 
 function selectAnswer(event) {
-  // optimization check
   if (answersDisabled) return;
-
   answersDisabled = true;
 
   const selectedButton = event.target;
@@ -172,8 +180,6 @@ function selectAnswer(event) {
 
   setTimeout(() => {
     currentQuestionIndex++;
-
-    // check if there are more questions or if the quiz is over
     if (currentQuestionIndex < quizQuestions.length) {
       showQuestion();
     } else {
@@ -188,7 +194,6 @@ function showResults() {
 
   finalScoreSpan.textContent = score;
 
-  // --- LOCAL STORAGE: Update Attempts and High Score ---
   totalAttempts++;
   localStorage.setItem("quizTotalAttempts", totalAttempts);
   if (totalAttemptsSpan) totalAttemptsSpan.textContent = totalAttempts;
@@ -215,7 +220,6 @@ function showResults() {
     resultMessage.textContent = "Keep studying! You'll get better!";
   }
 
-  // --- LOCAL STORAGE: Append high score message if applicable ---
   if (isNewHighScore) {
     resultMessage.textContent = "🏆 NEW HIGH SCORE! " + resultMessage.textContent;
   }
@@ -223,5 +227,9 @@ function showResults() {
 
 function restartQuiz() {
   resultScreen.classList.remove("active");
-  startQuiz(); // This will fetch a brand new set of questions!
+  startScreen.classList.add("active"); // Go back to start screen so they can pick new options
+  
+  // Optional: Reset dropdowns to "Any"
+  categorySelect.value = "";
+  difficultySelect.value = "";
 }
