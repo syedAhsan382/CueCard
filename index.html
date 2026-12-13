@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Quiz Game</title>
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="new.css">
 </head>
 <body>
     <div class="container">
@@ -14,17 +15,17 @@
             <p>Test your knowledge with these fun questions</p>
             
             <!-- Stats container -->
-            <div class="stats-container" style="margin: 20px 0; font-weight: bold; color: #555;">
+            <div class="stats-container">
                 <p>🏆 High Score: <span id="high-score">0</span></p>
                 <p>🎮 Total Attempts: <span id="total-attempts">0</span></p>
             </div>
             <!-- ------------------------------------------- -->
 
             <!-- NEW: Category & Difficulty Dropdowns -->
-            <div class="quiz-options" style="margin: 20px 0; display: flex; flex-direction: column; gap: 15px; text-align: left;">
+            <div class="quiz-options">
                 <div>
-                    <label for="category-select" style="display: block; margin-bottom: 5px; font-weight: bold; color: #555;">Category:</label>
-                    <select id="category-select" style="width: 100%; padding: 10px; border-radius: 5px; border: 1px solid #ccc; font-size: 16px; cursor: pointer;">
+                    <label for="category-select">Category:</label>
+                    <select id="category-select">
                         <option value="">Any Category</option>
                         <option value="9">General Knowledge</option>
                         <option value="17">Science & Nature</option>
@@ -39,8 +40,8 @@
                 </div>
 
                 <div>
-                    <label for="difficulty-select" style="display: block; margin-bottom: 5px; font-weight: bold; color: #555;">Difficulty:</label>
-                    <select id="difficulty-select" style="width: 100%; padding: 10px; border-radius: 5px; border: 1px solid #ccc; font-size: 16px; cursor: pointer;">
+                    <label for="difficulty-select">Difficulty:</label>
+                    <select id="difficulty-select">
                         <option value="">Any Difficulty</option>
                         <option value="easy">Easy</option>
                         <option value="medium">Medium</option>
