@@ -18,98 +18,8 @@ const progressBar = document.getElementById("progress");
 const highScoreSpan = document.getElementById("high-score");
 const totalAttemptsSpan = document.getElementById("total-attempts");
 
-const quizQuestions = [
-  {
-    question: "What is the capital of France?",
-    answers: [
-      { text: "London", correct: false },
-      { text: "Berlin", correct: false },
-      { text: "Paris", correct: true },
-      { text: "Madrid", correct: false },
-    ],
-  },
-  {
-    question: "Which planet is known as the Red Planet?",
-    answers: [
-      { text: "Venus", correct: false },
-      { text: "Mars", correct: true },
-      { text: "Jupiter", correct: false },
-      { text: "Saturn", correct: false },
-    ],
-  },
-  {
-    question: "What is the largest ocean on Earth?",
-    answers: [
-      { text: "Atlantic Ocean", correct: false },
-      { text: "Indian Ocean", correct: false },
-      { text: "Arctic Ocean", correct: false },
-      { text: "Pacific Ocean", correct: true },
-    ],
-  },
-  {
-    question: "Which of these is NOT a programming language?",
-    answers: [
-      { text: "Java", correct: false },
-      { text: "Python", correct: false },
-      { text: "HTML", correct: true },
-      { text: "JavaScript", correct: false },
-    ],
-  },
-  {
-    question: "What is the chemical symbol for gold?",
-    answers: [
-      { text: "Go", correct: false },
-      { text: "Gd", correct: false },
-      { text: "Au", correct: true },
-      { text: "Ag", correct: false },
-    ],
-  },
-  {
-    question: "Who won the FIFA world cup in 2018",
-    answers: [
-      { text: "Brazil", correct: false },
-      { text: "France", correct: true },
-      { text: "Portugal", correct: false },
-      { text: "Germany", correct: false },
-    ],
-  },
-  {
-    question: "At what temperature water freezes?",
-    answers: [
-      { text: "10°C ", correct: false },
-      { text: "23°F ", correct: false },
-      { text: "-5°C ", correct: false },
-      { text: "0°C ", correct: true },
-    ],
-  },
-  {
-    question: "How many bones are in the adult human body?",
-    answers: [
-      { text: "200 ", correct: false },
-      { text: "256 ", correct: false},
-      { text: "206 ", correct: true },
-      { text: "300 ", correct: false },
-    ],
-  },
-  {
-    question: "Which is the largest desert in the world?",
-    answers: [
-      { text: "Sahara ", correct: false },
-      { text: "Antarctica ", correct: true},
-      { text: "Arabian  ", correct: false },
-      { text: "Gobi ", correct: false },
-    ],
-  },
-  {
-    question: "What is the most hardest substance in the world?",
-    answers: [
-      { text: "Titanium ", correct: false },
-      { text: "Steel", correct: false},
-      { text: "Tungsten", correct: false },
-      { text: "Diamond ", correct: true },
-    ],
-  },
-];
+// 1. Initialize as empty; it will be populated by the API
+let quizQuestions = []; 
 
 // QUIZ STATE VARS
 let currentQuestionIndex = 0;
@@ -124,23 +34,90 @@ let totalAttempts = parseInt(localStorage.getItem("quizTotalAttempts")) || 0;
 if (highScoreSpan) highScoreSpan.textContent = highScore;
 if (totalAttemptsSpan) totalAttemptsSpan.textContent = totalAttempts;
 
-totalQuestionsSpan.textContent = quizQuestions.length;
-maxScoreSpan.textContent = quizQuestions.length;
-
-// event listeners
+// Event listeners
 startButton.addEventListener("click", startQuiz);
 restartButton.addEventListener("click", restartQuiz);
 
-function startQuiz() {
-  // reset vars
+// 2. Helper function to decode HTML entities (e.g., &quot; -> ")
+function decodeHTMLEntities(text) {
+  const textArea = document.createElement("textarea");
+  textArea.innerHTML = text;
+  return textArea.value;
+}
+
+// 3. Fetch questions from OpenTDB API
+async function fetchQuizQuestions(amount = 10) {
+  try {
+    // Fetching 'multiple' choice questions
+    const response = await fetch(`https://opentdb.com/api.php?amount=${amount}&type=multiple`);
+    const data = await response.json();
+
+    if (data.response_code !== 0) {
+      console.error("API Error: No questions found.");
+      return [];
+    }
+
+    // Map API data to match YOUR existing code structure
+    return data.results.map(q => {
+      // Combine incorrect and correct answers into your { text, correct } format
+      const answers = [
+        ...q.incorrect_answers.map(ans => ({ text: decodeHTMLEntities(ans), correct: false })),
+        { text: decodeHTMLEntities(q.correct_answer), correct: true }
+      ];
+
+      // Shuffle the answers so the correct one isn't always last
+      for (let i = answers.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [answers[i], answers[j]] = [answers[j], answers[i]];
+      }
+
+      return {
+        question: decodeHTMLEntities(q.question),
+        answers: answers
+      };
+    });
+  } catch (error) {
+    console.error("Failed to fetch questions:", error);
+    return [];
+  }
+}
+
+// 4. Updated startQuiz to be async and handle loading state
+async function startQuiz() {
+  // Show loading state
+  startButton.textContent = "Loading Questions...";
+  startButton.disabled = true;
+
+  // Fetch 10 questions from the API
+  const fetchedQuestions = await fetchQuizQuestions(10);
+
+  if (fetchedQuestions.length === 0) {
+    alert("Failed to load questions. Please check your internet connection and try again.");
+    startButton.textContent = "Start Quiz";
+    startButton.disabled = false;
+    return;
+  }
+
+  // Assign fetched questions to our global variable
+  quizQuestions = fetchedQuestions;
+
+  // Reset vars
   currentQuestionIndex = 0;
   score = 0;
   scoreSpan.textContent = 0;
+
+  // NOW we can update the total questions UI, since we know the length
+  totalQuestionsSpan.textContent = quizQuestions.length;
+  maxScoreSpan.textContent = quizQuestions.length;
 
   startScreen.classList.remove("active");
   quizScreen.classList.add("active");
 
   showQuestion();
+
+  // Reset button for future restarts
+  startButton.textContent = "Start Quiz";
+  startButton.disabled = false;
 }
 
 function showQuestion() {
@@ -223,7 +200,6 @@ function showResults() {
     if (highScoreSpan) highScoreSpan.textContent = highScore;
     isNewHighScore = true;
   }
-  // -------------------------------------------------------
 
   const percentage = (score / quizQuestions.length) * 100;
 
@@ -243,10 +219,9 @@ function showResults() {
   if (isNewHighScore) {
     resultMessage.textContent = "🏆 NEW HIGH SCORE! " + resultMessage.textContent;
   }
-  // -------------------------------------------------------------
 }
 
 function restartQuiz() {
   resultScreen.classList.remove("active");
-  startQuiz();
+  startQuiz(); // This will fetch a brand new set of questions!
 }
